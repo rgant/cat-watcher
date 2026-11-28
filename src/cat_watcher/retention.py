@@ -102,7 +102,7 @@ def _pass1_db_driven(engine: Engine, storage_root: Path, cutoff: datetime) -> in
             file_path = storage_root / clip.file_path
             thumb_path = storage_root / clip.thumb_path
             # Read per-frame state while ``clip`` is still attached. A non-empty ``clip.frames``
-            # means the parent of ``thumb_path`` is the per-clip ``<HHMMSS>/`` subdir to rmdir.
+            # means the parent of ``thumb_path`` is the per-clip subdir to rmdir.
             frame_relpaths: list[str] = [f.thumb_path for f in clip.frames]
             per_clip_dir: Path | None = thumb_path.parent if clip.frames else None
             session.delete(clip)
@@ -154,8 +154,9 @@ def _pass2_orphan_files(engine: Engine, storage_root: Path, cutoff: datetime) ->
 def _cleanup_empty_date_dirs(storage_root: Path) -> int:
     """``rmdir`` any clips/<slug>/<YYYY-MM-DD>/ or thumbs/<slug>/<YYYY-MM-DD>/ that's empty.
 
-    Under ``thumbs/`` each date dir may contain per-clip ``<HHMMSS>/`` subdirectories alongside flat
-    ``<HHMMSS>.jpg`` files. Empty per-clip subdirs are rmdir'd first so they don't block their
+    Under ``thumbs/`` each date dir can contain per-clip ``<HHMMSS>Z/`` subdirectories alongside flat
+    ``<HHMMSS>Z.jpg`` files. Older clips use the same forms with a camera-local time and no ``Z``.
+    Empty per-clip subdirs are rmdir'd first so they don't block their
     parent date-dir cleanup; ``dirs_removed`` counts only date dirs.
     """
     removed = 0
@@ -180,10 +181,10 @@ def _cleanup_empty_date_dirs(storage_root: Path) -> int:
 
 
 def _rmdir_empty_per_clip_subdirs(date_dir: Path) -> None:
-    """Inside a ``thumbs/<slug>/<YYYY-MM-DD>/`` dir, rmdir any empty per-clip ``<HHMMSS>/`` subdir.
+    """Inside a ``thumbs/<slug>/<YYYY-MM-DD>/`` dir, rmdir any empty per-clip subdir.
 
-    A date dir holds legacy ``<HHMMSS>.jpg`` files and per-clip ``<HHMMSS>/`` dirs at the same time.
-    The two names never collide, because a filesystem treats them as different entries.
+    A date dir holds flat ``<stem>.jpg`` thumbs and per-clip ``<stem>/`` dirs at the same time.
+    The two never collide, because the ``.jpg`` suffix makes them different names.
     """
     for child in date_dir.iterdir():
         if not child.is_dir():

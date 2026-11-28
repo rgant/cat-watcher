@@ -263,17 +263,15 @@ def extract_thumbnail(clip_path: Path, thumb_path: Path) -> None:
 # --- per-clip ingestion ---------------------------------------------------------------------------
 
 
-def relative_paths_for(camera_name: str, start_ts_local: datetime, suffix_mp4: str = "mp4", suffix_jpg: str = "jpg") -> tuple[str, str]:
-    """Compute the canonical ``clips/<slug>/<YYYY-MM-DD>/<HHMMSS>.mp4`` + thumbs sibling.
+def relative_paths_for(camera_name: str, start_ts: datetime, suffix_mp4: str = "mp4", suffix_jpg: str = "jpg") -> tuple[str, str]:
+    """Compute the canonical ``clips/<slug>/<YYYY-MM-DD>/<HHMMSS>Z.mp4`` + thumbs sibling.
 
-    Both paths use the camera-local date and time so the on-disk layout matches what the operator
-    sees on the camera itself (and what the SD-card filenames encode).
+    :func:`thumbnails.clip_path_stem` gives the date and time, in UTC.
     """
-    date_dir = start_ts_local.strftime("%Y-%m-%d")
-    hhmmss = start_ts_local.strftime("%H%M%S")
+    stem = thumbnails.clip_path_stem(start_ts)
     return (
-        f"clips/{camera_name}/{date_dir}/{hhmmss}.{suffix_mp4}",
-        f"thumbs/{camera_name}/{date_dir}/{hhmmss}.{suffix_jpg}",
+        f"clips/{camera_name}/{stem}.{suffix_mp4}",
+        f"thumbs/{camera_name}/{stem}.{suffix_jpg}",
     )
 
 
@@ -366,15 +364,15 @@ def write_per_frame_thumbs(
     scored_frames: tuple[ScoredFrame, ...],
     storage_root: Path,
     camera_name: str,
-    local_dt: datetime,
+    start_ts: datetime,
 ) -> tuple[str, list[ClipFrame]]:
-    """Encode every ``ScoredFrame`` to ``thumbs/<camera>/<date>/<HHMMSS>/`` and build matching ``ClipFrame`` rows.
+    """Encode every ``ScoredFrame`` to ``thumbs/<camera>/<date>/<HHMMSS>Z/`` and build matching ``ClipFrame`` rows.
 
     Returns ``(best_thumb_relpath, clip_frames)`` — the relpath of the highest-scoring frame
     (suitable for ``Clip.thumb_path``) and the unattached ``ClipFrame`` instances ordered by
     ordinal. Files are fsynced before return; the caller commits the rows in its own session.
     """
-    per_clip_dir = thumbnails.per_clip_thumb_dir(camera_name, local_dt)
+    per_clip_dir = thumbnails.per_clip_thumb_dir(camera_name, start_ts)
     (storage_root / per_clip_dir).mkdir(parents=True, exist_ok=True)
     records = thumbnails.write_clip_frames(scored_frames, storage_root=storage_root, per_clip_dir=per_clip_dir)
     box_by_ordinal: dict[int, tuple[float, float, float, float] | None] = {sf.ordinal: sf.box for sf in scored_frames}
@@ -396,7 +394,7 @@ def _materialize_thumbs(  # noqa: PLR0913  # explicit args trace the IO surface;
     detect_kwargs: DetectionFields,
     scored_frames: tuple[ScoredFrame, ...],
     clip_full: Path,
-    local_dt: datetime,
+    start_ts: datetime,
     materialize_thumb: Callable[[Path, Path], None],
     ctx: IngestContext,
 ) -> tuple[str, list[ClipFrame]]:
@@ -410,9 +408,9 @@ def _materialize_thumbs(  # noqa: PLR0913  # explicit args trace the IO surface;
             scored_frames=scored_frames,
             storage_root=ctx.storage_root,
             camera_name=ctx.camera_name,
-            local_dt=local_dt,
+            start_ts=start_ts,
         )
-    rel_thumb_legacy = relative_paths_for(ctx.camera_name, local_dt)[1]
+    rel_thumb_legacy = relative_paths_for(ctx.camera_name, start_ts)[1]
     thumb_full = ctx.storage_root / rel_thumb_legacy
     thumb_full.parent.mkdir(parents=True, exist_ok=True)
     materialize_thumb(clip_full, thumb_full)
@@ -441,7 +439,7 @@ def materialize_and_persist_clip(  # noqa: PLR0913  # 6 args is the irreducible 
     paths + mkdir -> ``materialize_clip(clip_full)`` -> detect. On the success path the detector's
     per-frame buffer is encoded to one JPEG per frame plus a ``ClipFrame`` row each, and
     ``Clip.thumb_path`` points at the highest-scoring frame; on the no-detect / detection-error
-    fallback ``materialize_thumb`` extracts a single legacy thumb at ``<HHMMSS>.jpg``.
+    fallback ``materialize_thumb`` extracts a single legacy thumb at ``<HHMMSS>Z.jpg``.
 
     All file IO (clip download, frame encodes, fsync) completes before any DB insert, preserving
     file-before-row ordering per spec §4.4. ``Clip`` and its ``ClipFrame`` rows commit in the same
@@ -452,8 +450,7 @@ def materialize_and_persist_clip(  # noqa: PLR0913  # 6 args is the irreducible 
         logger.info("skip duplicate: camera=%s source=%s", ctx.camera_name, source_filename)
         return None
 
-    local_dt = start_ts.astimezone(ctx.camera_tz)
-    rel_clip = relative_paths_for(ctx.camera_name, local_dt)[0]
+    rel_clip = relative_paths_for(ctx.camera_name, start_ts)[0]
     clip_full = ctx.storage_root / rel_clip
     clip_full.parent.mkdir(parents=True, exist_ok=True)
 
@@ -463,7 +460,7 @@ def materialize_and_persist_clip(  # noqa: PLR0913  # 6 args is the irreducible 
         detect_kwargs=detect_kwargs,
         scored_frames=scored_frames,
         clip_full=clip_full,
-        local_dt=local_dt,
+        start_ts=start_ts,
         materialize_thumb=materialize_thumb,
         ctx=ctx,
     )

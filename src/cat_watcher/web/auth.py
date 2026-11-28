@@ -37,14 +37,15 @@ class BasicAuthMiddleware(BaseHTTPMiddleware):
     ``curl --user`` sees a standard challenge.
     """
 
-    _username: str
-    _password: str
+    _username: bytes
+    _password: bytes
 
     def __init__(self, app: ASGIApp, *, username: str, password: SecretStr) -> None:
         """Capture the operator credentials checked against incoming ``Authorization`` headers."""
         super().__init__(app)
-        self._username = username
-        self._password = password.get_secret_value()
+        # ``hmac.compare_digest`` raises on a non-ASCII ``str``, so every comparison uses UTF-8 bytes.
+        self._username = username.encode()
+        self._password = password.get_secret_value().encode()
 
     @override
     async def dispatch(
@@ -66,10 +67,10 @@ class BasicAuthMiddleware(BaseHTTPMiddleware):
         if not auth_header or not auth_header.startswith(_BASIC_PREFIX):
             return False
         try:
-            decoded = base64.b64decode(auth_header[len(_BASIC_PREFIX) :], validate=True).decode("utf-8")
-        except binascii.Error, UnicodeDecodeError, ValueError:
+            decoded = base64.b64decode(auth_header[len(_BASIC_PREFIX) :], validate=True)
+        except binascii.Error, ValueError:
             return False
-        username, sep, password = decoded.partition(":")
+        username, sep, password = decoded.partition(b":")
         if not sep:
             return False
         # Two compare_digest calls (not short-circuited) so the total runtime is independent of

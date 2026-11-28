@@ -13,6 +13,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path  # noqa: TC003  # runtime: pytest fixture annotations are evaluated by collectors
 from typing import TYPE_CHECKING, Self, final, override
 from unittest.mock import MagicMock
+from zoneinfo import ZoneInfo
 
 import numpy as np
 import pytest
@@ -478,12 +479,20 @@ def test_pid_lock_raises_when_already_held(tmp_path: Path, monkeypatch: pytest.M
 # --- relative_paths_for --------------------------------------------------------------------------
 
 
-def test_relative_paths_for_uses_camera_local_date_and_time() -> None:
-    """On-disk layout uses the camera-local clock so date dirs line up with operator expectations."""
-    local_dt = datetime(2026, 5, 1, 6, 47, 4, tzinfo=UTC)
-    rel_clip, rel_thumb = relative_paths_for("pantry", local_dt)
-    assert rel_clip == "clips/pantry/2026-05-01/064704.mp4"
-    assert rel_thumb == "thumbs/pantry/2026-05-01/064704.jpg"
+def test_relative_paths_for_uses_utc_date_and_time() -> None:
+    """A local start time maps to its UTC date and time, so the date dir can differ from the local date."""
+    start = datetime(2026, 5, 1, 22, 47, 4, tzinfo=ZoneInfo("America/New_York"))
+    rel_clip, rel_thumb = relative_paths_for("pantry", start)
+    assert rel_clip == "clips/pantry/2026-05-02/024704Z.mp4"
+    assert rel_thumb == "thumbs/pantry/2026-05-02/024704Z.jpg"
+
+
+def test_relative_paths_for_separates_the_repeated_dst_hour() -> None:
+    """The two 01:30 local times of the fall-back night get different paths."""
+    tz = ZoneInfo("America/New_York")
+    first = datetime(2026, 11, 1, 1, 30, tzinfo=tz, fold=0)
+    second = datetime(2026, 11, 1, 1, 30, tzinfo=tz, fold=1)
+    assert relative_paths_for("pantry", first) != relative_paths_for("pantry", second)
 
 
 # --- _resolve_window ------------------------------------------------------------------------------
@@ -556,13 +565,11 @@ def test_write_per_frame_thumbs_sets_bbox_xyxy_from_scored_frames(tmp_path: Path
     """
     stub_frame = np.zeros((180, 320, 3), dtype=np.uint8)
     scored = scored_frames_with_boxes(stub_frame)
-    local_dt = datetime(2026, 5, 1, 6, 47, 4, tzinfo=UTC)
-
     _, clip_frames = write_per_frame_thumbs(
         scored_frames=scored,
         storage_root=tmp_path,
         camera_name="pantry",
-        local_dt=local_dt,
+        start_ts=datetime(2026, 5, 1, 6, 47, 4, tzinfo=UTC),
     )
 
     assert len(clip_frames) == 3

@@ -144,8 +144,8 @@ def test_import_local_ingests_clip_to_canonical_layout(  # pylint: disable=too-m
 
     assert report == ImportReport(inspected=1, ingested=1, duplicates=0, skipped=0, errors=0)
 
-    expected_clip = storage_root / "clips/pantry/2026-04-27/055017.mp4"
-    expected_thumb = storage_root / "thumbs/pantry/2026-04-27/055017.jpg"
+    expected_clip = storage_root / "clips/pantry/2026-04-27/055017Z.mp4"
+    expected_thumb = storage_root / "thumbs/pantry/2026-04-27/055017Z.jpg"
     assert expected_clip.is_file()
     assert expected_thumb.is_file()
     assert expected_clip.read_bytes() == payload
@@ -157,8 +157,8 @@ def test_import_local_ingests_clip_to_canonical_layout(  # pylint: disable=too-m
         with get_session(engine) as session:
             clip = session.query(Clip).one()
             assert clip.source_filename == "05.50.17-05.51.20[M][0@0][0].mp4"
-            assert clip.file_path == "clips/pantry/2026-04-27/055017.mp4"
-            assert clip.thumb_path == "thumbs/pantry/2026-04-27/055017.jpg"
+            assert clip.file_path == "clips/pantry/2026-04-27/055017Z.mp4"
+            assert clip.thumb_path == "thumbs/pantry/2026-04-27/055017Z.jpg"
             assert clip.has_cat is True
             assert clip.max_score == 0.92
             assert clip.detector_version == "yolo11n.pt@deadbeef"
@@ -205,7 +205,7 @@ def test_import_local_writes_per_frame_thumbs(
 
     assert report == ImportReport(inspected=1, ingested=1, duplicates=0, skipped=0, errors=0)
 
-    per_clip_dir = storage_root / "thumbs/pantry/2026-04-27/055017"
+    per_clip_dir = storage_root / "thumbs/pantry/2026-04-27/055017Z"
     for ordinal in range(4):
         assert (per_clip_dir / f"{ordinal:02d}.jpg").is_file()
 
@@ -213,7 +213,7 @@ def test_import_local_writes_per_frame_thumbs(
     try:
         with get_session(engine) as session:
             clip = session.query(Clip).one()
-            assert clip.thumb_path == "thumbs/pantry/2026-04-27/055017/01.jpg"
+            assert clip.thumb_path == "thumbs/pantry/2026-04-27/055017Z/01.jpg"
             assert clip.thumb_path.endswith("/01.jpg")
             assert len(clip.frames) == 4
             assert clip.frames[0].ordinal == 0
@@ -390,7 +390,7 @@ def test_import_local_falls_back_to_ffmpeg_when_no_sd_thumb(
         engine.dispose()
 
     assert report.ingested == 1
-    extracted = storage_root / "thumbs/pantry/2026-04-27/055017.jpg"
+    extracted = storage_root / "thumbs/pantry/2026-04-27/055017Z.jpg"
     assert extracted.is_file()
     # ffmpeg-produced JPEG starts with the JFIF magic bytes.
     assert extracted.read_bytes()[:3] == b"\xff\xd8\xff"
@@ -620,8 +620,8 @@ def test_import_local_file_before_row_ordering_leaves_only_orphan_file_on_db_fai
     assert report.ingested == 0
 
     # Files landed on disk before the failing DB insert — retention pass 2 will reap them later.
-    expected_clip = storage_root / "clips/pantry/2026-04-27/055017.mp4"
-    expected_thumb = storage_root / "thumbs/pantry/2026-04-27/055017.jpg"
+    expected_clip = storage_root / "clips/pantry/2026-04-27/055017Z.mp4"
+    expected_thumb = storage_root / "thumbs/pantry/2026-04-27/055017Z.jpg"
     assert expected_clip.is_file(), "the clip file should have been written before the DB insert"
     assert expected_thumb.is_file(), "the thumbnail should have been written before the DB insert"
 

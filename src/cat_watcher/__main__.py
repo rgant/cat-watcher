@@ -857,7 +857,6 @@ class _ReanalyzeContext:
 
     run: _ReanalyzeRun
     camera_name_by_id: dict[int, str]
-    camera_tz_by_name: dict[str, ZoneInfo]
 
 
 class _ReanalyzeCandidate(NamedTuple):
@@ -915,16 +914,12 @@ def _reanalyze_loop(run: _ReanalyzeRun, args: _ParsedArgs) -> tuple[_ReanalyzeRe
     if args.limit is not None:
         stmt = stmt.limit(args.limit)
 
-    config = run.config
-    camera_tz_by_name = {cam.name: ZoneInfo(cam.timezone or config.web.display_timezone) for cam in config.cameras}
-
     with get_session(run.engine) as session:
         cameras = list(session.scalars(select(Camera)))
         camera_display_by_id = {cam.id: cam.display_name for cam in cameras}
         ctx = _ReanalyzeContext(
             run=run,
             camera_name_by_id={cam.id: cam.name for cam in cameras},
-            camera_tz_by_name=camera_tz_by_name,
         )
         candidates = [_ReanalyzeCandidate(*row) for row in session.execute(stmt)]
 
@@ -1020,14 +1015,11 @@ def _encode_clip_frames(
 
     A per-frame thumb filename comes from the ordinal, so a refreshed frame overwrites its own JPEG.
     """
-    camera_name = ctx.camera_name_by_id[candidate.camera_id]
-    camera_tz = ctx.camera_tz_by_name.get(camera_name) or ZoneInfo(ctx.run.config.web.display_timezone)
-    local_dt = candidate.start_ts.astimezone(camera_tz)
     thumb_relpath, clip_frames = write_per_frame_thumbs(
         scored_frames=scored_frames,
         storage_root=ctx.run.config.storage_root,
-        camera_name=camera_name,
-        local_dt=local_dt,
+        camera_name=ctx.camera_name_by_id[candidate.camera_id],
+        start_ts=candidate.start_ts,
     )
     classifier = ctx.run.classifier
     frame_counts = (

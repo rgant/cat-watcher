@@ -133,6 +133,21 @@ def test_run_backup_overwrites_existing_dated_file(tmp_path: Path) -> None:
     assert sorted(row[0] for row in rows) == ["bathroom", "pantry"]
 
 
+def test_run_backup_failure_leaves_no_file_at_the_final_name(tmp_path: Path) -> None:
+    """A failed copy leaves only the older backups, so prune and ``BACKUP_STALE`` never see it."""
+    internal_root = tmp_path / "internal"
+    internal_root.mkdir()
+    backups_dir = tmp_path / "storage" / "backups"
+    older = _seed_backup_file(backups_dir, "cat_watcher-2026-04-30.sqlite", _NOW - timedelta(days=1))
+    broken_db = internal_root / "broken.sqlite"
+    _ = broken_db.write_bytes(b"not a sqlite database" * 100)
+
+    with pytest.raises(sqlite3.DatabaseError):
+        _ = run_backup(db_path=broken_db, backups_dir=backups_dir, now=_NOW, keep_count=1)
+
+    assert sorted(path.name for path in backups_dir.iterdir()) == [older.name]
+
+
 # --- main: storage wait ---------------------------------------------------------------------------
 
 

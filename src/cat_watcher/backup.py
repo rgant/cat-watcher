@@ -22,6 +22,7 @@ would always look stale to a heartbeat-based check. Backup health is monitored b
 """
 
 import argparse
+import contextlib
 import logging
 import sqlite3
 import sys
@@ -60,18 +61,23 @@ def run_backup(*, db_path: Path, backups_dir: Path, now: datetime, keep_count: i
     Uses fresh :class:`sqlite3.Connection` objects for both source and destination — the online
     backup API needs dedicated connections so it can iterate pages without contending with the
     SQLAlchemy session pool that may be open against the same source DB.
+
+    The copy goes to ``<name>.tmp`` and moves onto the final name only after it completes. A
+    failed copy into the final name would leave an empty database there with a fresh mtime, so
+    ``_prune`` would count it and ``BACKUP_STALE`` would read it as a fresh backup.
     """
     backups_dir.mkdir(parents=True, exist_ok=True)
     out = backups_dir / _BACKUP_FILENAME_TEMPLATE.format(date=now.date().isoformat())
+    tmp = out.with_name(f"{out.name}.tmp")
+    # A killed run can leave a partial temp file, so each copy starts from an empty file.
+    tmp.unlink(missing_ok=True)
 
-    src = sqlite3.connect(db_path)
-    dst = sqlite3.connect(out)
     try:
-        with dst:
+        with contextlib.closing(sqlite3.connect(db_path)) as src, contextlib.closing(sqlite3.connect(tmp)) as dst:
             src.backup(dst)
+        _ = tmp.replace(out)
     finally:
-        src.close()
-        dst.close()
+        tmp.unlink(missing_ok=True)
 
     _prune(backups_dir, keep_count=keep_count)
     return out

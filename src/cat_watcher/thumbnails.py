@@ -8,6 +8,7 @@ wins :func:`best_frame_relpath`.
 
 import os
 from dataclasses import dataclass
+from datetime import UTC
 from typing import TYPE_CHECKING
 
 from PIL import Image
@@ -39,11 +40,20 @@ class FrameRecord:
     thumb_relpath: str
 
 
-def per_clip_thumb_dir(camera_name: str, start_ts_local: datetime) -> str:
-    """Return ``thumbs/<camera>/<YYYY-MM-DD>/<HHMMSS>`` (POSIX separators, no trailing slash)."""
-    date_dir = start_ts_local.strftime("%Y-%m-%d")
-    hhmmss = start_ts_local.strftime("%H%M%S")
-    return f"thumbs/{camera_name}/{date_dir}/{hhmmss}"
+def clip_path_stem(start_ts: datetime) -> str:
+    """Return ``<YYYY-MM-DD>/<HHMMSS>Z`` from the UTC start time of a clip.
+
+    The name uses UTC because the DST fall-back repeats an hour of local time, so a local name
+    can repeat. The ``Z`` suffix keeps a UTC name apart from the local-time name of an older clip
+    in the same date directory.
+    """
+    utc = start_ts.astimezone(UTC)
+    return f"{utc:%Y-%m-%d}/{utc:%H%M%S}Z"
+
+
+def per_clip_thumb_dir(camera_name: str, start_ts: datetime) -> str:
+    """Return ``thumbs/<camera>/<YYYY-MM-DD>/<HHMMSS>Z`` (POSIX separators, no trailing slash)."""
+    return f"thumbs/{camera_name}/{clip_path_stem(start_ts)}"
 
 
 def per_frame_thumb_relpath(per_clip_dir: str, ordinal: int) -> str:

@@ -154,8 +154,10 @@ def test_protected_route_with_wrong_username_returns_401(
         "Basic ",  # empty payload after the prefix
         "Basic !!!not-base64!!!",  # invalid base64 (caught by ``binascii.Error``)
         "Basic dXNlcm5hbWU=",  # valid base64 of "username" — no colon to split on
+        "Basic w6k6eA==",  # "é:x": compare_digest raises on a non-ASCII str
+        "Basic /zp4",  # b"\xff:x": not UTF-8
     ],
-    ids=["wrong-scheme", "empty-payload", "invalid-base64", "no-colon-after-decode"],
+    ids=["wrong-scheme", "empty-payload", "invalid-base64", "no-colon-after-decode", "non-ascii-username", "non-utf8-bytes"],
 )
 def test_protected_route_rejects_malformed_authorization_header(
     storage_dirs: tuple[Path, Path],

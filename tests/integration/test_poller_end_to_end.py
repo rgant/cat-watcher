@@ -151,8 +151,8 @@ def test_full_tick_ingests_clip_to_canonical_layout(
     finally:
         engine.dispose()
 
-    expected_clip = storage_root / "clips/pantry/2026-05-01/064704.mp4"
-    expected_thumb = storage_root / "thumbs/pantry/2026-05-01/064704.jpg"
+    expected_clip = storage_root / "clips/pantry/2026-05-01/064704Z.mp4"
+    expected_thumb = storage_root / "thumbs/pantry/2026-05-01/064704Z.jpg"
     assert expected_clip.is_file()
     assert expected_thumb.is_file()
     assert expected_clip.read_bytes() == payload
@@ -162,8 +162,8 @@ def test_full_tick_ingests_clip_to_canonical_layout(
         with get_session(engine) as session:
             clip = session.query(Clip).one()
             assert clip.source_filename == "06.47.04-06.48.58[M][0@0][0].mp4"
-            assert clip.file_path == "clips/pantry/2026-05-01/064704.mp4"
-            assert clip.thumb_path == "thumbs/pantry/2026-05-01/064704.jpg"
+            assert clip.file_path == "clips/pantry/2026-05-01/064704Z.mp4"
+            assert clip.thumb_path == "thumbs/pantry/2026-05-01/064704Z.jpg"
             assert clip.has_cat is True
             assert clip.max_score == 0.92
             assert clip.detector_version == "yolo11n.pt@deadbeef"
@@ -640,8 +640,8 @@ def test_full_tick_file_before_row_ordering_leaves_only_orphan_file_on_db_failur
         engine.dispose()
 
     # The download + thumbnail landed on disk before the (failing) DB insert.
-    expected_clip = storage_root / "clips/pantry/2026-05-01/064704.mp4"
-    expected_thumb = storage_root / "thumbs/pantry/2026-05-01/064704.jpg"
+    expected_clip = storage_root / "clips/pantry/2026-05-01/064704Z.mp4"
+    expected_thumb = storage_root / "thumbs/pantry/2026-05-01/064704Z.jpg"
     assert expected_clip.is_file(), "the clip file should have been written before the DB insert"
     assert expected_thumb.is_file(), "the thumbnail should have been written before the DB insert"
 
@@ -797,7 +797,7 @@ def test_poller_writes_per_frame_thumbs_and_clip_frames(
     finally:
         engine.dispose()
 
-    per_clip_dir = storage_root / "thumbs/pantry/2026-05-01/064704"
+    per_clip_dir = storage_root / "thumbs/pantry/2026-05-01/064704Z"
     for ordinal in range(4):
         assert (per_clip_dir / f"{ordinal:02d}.jpg").is_file()
 
@@ -806,7 +806,7 @@ def test_poller_writes_per_frame_thumbs_and_clip_frames(
         with get_session(engine) as session:
             clip = session.query(Clip).one()
             assert clip.thumb_path.endswith("/01.jpg")
-            assert clip.thumb_path == "thumbs/pantry/2026-05-01/064704/01.jpg"
+            assert clip.thumb_path == "thumbs/pantry/2026-05-01/064704Z/01.jpg"
             assert len(clip.frames) == 4
             assert clip.frames[0].score == 0.1
             assert clip.frames[1].score == 0.85
@@ -879,15 +879,15 @@ def test_poller_no_detect_falls_back_to_single_thumb(
     finally:
         engine.dispose()
 
-    legacy_thumb = storage_root / "thumbs/pantry/2026-05-01/064704.jpg"
+    legacy_thumb = storage_root / "thumbs/pantry/2026-05-01/064704Z.jpg"
     assert legacy_thumb.is_file()
-    assert not (storage_root / "thumbs/pantry/2026-05-01/064704").is_dir()
+    assert not (storage_root / "thumbs/pantry/2026-05-01/064704Z").is_dir()
 
     engine = create_engine(f"sqlite:///{internal_root / 'test.sqlite'}")
     try:
         with get_session(engine) as session:
             clip = session.query(Clip).one()
-            assert clip.thumb_path == "thumbs/pantry/2026-05-01/064704.jpg"
+            assert clip.thumb_path == "thumbs/pantry/2026-05-01/064704Z.jpg"
             assert len(clip.frames) == 0
     finally:
         engine.dispose()
@@ -1106,15 +1106,15 @@ def test_poller_detection_error_falls_back_to_single_thumb(
     finally:
         engine.dispose()
 
-    legacy_thumb = storage_root / "thumbs/pantry/2026-05-01/064704.jpg"
+    legacy_thumb = storage_root / "thumbs/pantry/2026-05-01/064704Z.jpg"
     assert legacy_thumb.is_file()
-    assert not (storage_root / "thumbs/pantry/2026-05-01/064704").is_dir()
+    assert not (storage_root / "thumbs/pantry/2026-05-01/064704Z").is_dir()
 
     engine = create_engine(f"sqlite:///{internal_root / 'test.sqlite'}")
     try:
         with get_session(engine) as session:
             clip = session.query(Clip).one()
-            assert clip.thumb_path == "thumbs/pantry/2026-05-01/064704.jpg"
+            assert clip.thumb_path == "thumbs/pantry/2026-05-01/064704Z.jpg"
             assert len(clip.frames) == 0
             assert clip.analysis_error is not None
             assert clip.analysis_error.startswith("detect failed")

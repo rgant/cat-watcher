@@ -48,10 +48,10 @@ def test_encode_frame_preserves_aspect_ratio(tmp_path: Path) -> None:
         assert img.height == 100
 
 
-def test_per_clip_thumb_dir_uses_local_date_and_time() -> None:
-    """Per-clip thumb dir uses camera-local date + HHMMSS with POSIX separators."""
+def test_per_clip_thumb_dir_uses_utc_date_and_time() -> None:
+    """Per-clip thumb dir uses the UTC date + HHMMSSZ with POSIX separators."""
     when = datetime(2026, 5, 8, 10, 30, 45, tzinfo=ZoneInfo("America/New_York"))
-    assert per_clip_thumb_dir("pantry", when) == "thumbs/pantry/2026-05-08/103045"
+    assert per_clip_thumb_dir("pantry", when) == "thumbs/pantry/2026-05-08/143045Z"
 
 
 def test_per_frame_thumb_relpath_zero_pads_ordinal() -> None:

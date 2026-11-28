@@ -366,7 +366,7 @@ def test_reanalyze_all_backfills_clip_frames(tmp_path: Path, make_config: Callab
     exit_code = _reanalyze_with(config, _returning(_detection_fields(has_cat=True), scored_frames), all=True)
     assert exit_code == 0
 
-    per_clip_dir = config.storage_root / "thumbs" / "pantry" / "2026-05-01" / "123045"
+    per_clip_dir = config.storage_root / "thumbs" / "pantry" / "2026-05-01" / "123045Z"
     for ordinal in range(4):
         assert (per_clip_dir / f"{ordinal:02d}.jpg").is_file()
 
@@ -858,7 +858,7 @@ def test_reanalyze_predictions_cannot_combine_with_all() -> None:
 
 # --- thumb files ---------------------------------------------------------------------------------
 
-_PER_CLIP_DIR = "thumbs/pantry/2026-05-01/123045"
+_PER_CLIP_DIR = "thumbs/pantry/2026-05-01/123045Z"
 _CLIP_START = datetime(2026, 5, 1, 12, 30, 45, tzinfo=UTC)
 
 
