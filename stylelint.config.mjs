@@ -28,6 +28,7 @@ export default {
   reportNeedlessDisables: true,
   rules: {
     '@stylistic/at-rule-semicolon-space-before': 'never',
+    '@stylistic/block-closing-brace-newline-after': 'always-multi-line',
     '@stylistic/block-closing-brace-newline-before': 'always',
     '@stylistic/block-closing-brace-space-after': 'always-single-line',
     '@stylistic/declaration-block-semicolon-newline-after': 'always',
